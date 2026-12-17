@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge { version = '21.1.186' }
+
+def original = file('libs/PersonalHelperFriend-0_0_7.jar')
+dependencies { compileOnly files(original) }
+
+tasks.named('jar') {
+    archiveFileName = 'PersonalHelperFriend-0.0.9-beta.jar'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from(zipTree(original)) { exclude 'META-INF/neoforge.mods.toml', 'META-INF/MANIFEST.MF' }
+}
+
+tasks.register('verifyJar') {
+    dependsOn 'jar'
+    doLast {
+        def out = new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile)
+        def src = new java.util.zip.ZipFile(original)
+        def names = out.entries().collect { it.name } as Set
+        def missing = src.entries().findAll { !it.directory && !names.contains(it.name) }*.name
+        def base = 'org/ExtraTortik/personalhelperfriend/'
+        missing += ['verity/Verity', 'verity/VerityEvents', 'verity/VerityAttributes', 'verity/OrderParser',
+                    'veritymixin/BrainControllerMixin', 'veritymixin/HorrorEventsMixin', 'veritymixin/ScreamerMixin']
+            .collect { base + it + '.class' }.findAll { !names.contains(it) }
+        missing += ['personalhelperfriend.mixins.json', 'personalhelperfriend.verity.mixins.json',
+                    'META-INF/neoforge.mods.toml'].findAll { !names.contains(it) }
+        if (missing) throw new GradleException("Missing from JAR: $missing")
+        def toml = out.getInputStream(out.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
+        ['version = "0.0.9"', 'personalhelperfriend.mixins.json', 'personalhelperfriend.verity.mixins.json'].each {
+            if (!toml.contains(it)) throw new GradleException("mods.toml lacks: $it")
+        }
+        println "JAR verified: ${names.size()} entries"
+        out.close(); src.close()
+    }
+}
+tasks.named('build') { dependsOn 'verifyJar' }
