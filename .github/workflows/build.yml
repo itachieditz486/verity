@@ -17,6 +17,7 @@ jobs:
         run: echo "Run $GITHUB_RUN_ID, commit $GITHUB_SHA" > build.log
 
       - name: Check the original JAR
+        shell: bash
         run: sha256sum -c original.sha256 2>&1 | tee -a build.log
 
       - uses: actions/setup-java@v6
@@ -29,7 +30,7 @@ jobs:
           gradle-version: '8.14'
 
       - name: Gradle build
-        shell: bash   # enables pipefail, so a failed build fails this step
+        shell: bash
         run: gradle build --no-daemon --stacktrace --console=plain 2>&1 | tee -a build.log
 
       - name: Verify JAR and metadata
